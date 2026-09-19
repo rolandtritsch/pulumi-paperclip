@@ -52,16 +52,20 @@ execution_role_policy_attachment = aws.iam.RolePolicyAttachment(
     policy_arn="arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy",
 )
 
+_managed_secret_arns = [
+    secrets.database_url_secret.arn,
+    secrets.better_auth_secret.arn,
+    secrets.claude_code_oauth_token_secret.arn,
+]
+if secrets.openai_api_key_secret is not None:
+    _managed_secret_arns.append(secrets.openai_api_key_secret.arn)
+if secrets.github_token_secret is not None:
+    _managed_secret_arns.append(secrets.github_token_secret.arn)
+
 execution_role_secrets_policy = aws.iam.RolePolicy(
     "paperclip-ecs-execution-secrets-policy",
     role=execution_role.id,
-    policy=pulumi.Output.all(
-        secrets.database_url_secret.arn,
-        secrets.better_auth_secret.arn,
-        secrets.anthropic_api_key_secret.arn,
-        secrets.openai_api_key_secret.arn,
-        secrets.github_token_secret.arn,
-    ).apply(lambda arns: json.dumps({
+    policy=pulumi.Output.all(*_managed_secret_arns).apply(lambda arns: json.dumps({
         "Version": "2012-10-17",
         "Statement": [{
             "Effect": "Allow",
@@ -79,8 +83,17 @@ task_role = aws.iam.Role(
 )
 
 
-def _render_container_definitions(args: list[str]) -> str:
-    log_group_name, db_arn, auth_arn, anthropic_arn, openai_arn, github_arn = args
+def _render_container_definitions(args: dict) -> str:
+    container_secrets = [
+        {"name": "DATABASE_URL", "valueFrom": args["database_url_arn"]},
+        {"name": "BETTER_AUTH_SECRET", "valueFrom": args["better_auth_arn"]},
+        {"name": "CLAUDE_CODE_OAUTH_TOKEN", "valueFrom": args["claude_oauth_arn"]},
+    ]
+    if "openai_arn" in args:
+        container_secrets.append({"name": "OPENAI_API_KEY", "valueFrom": args["openai_arn"]})
+    if "github_arn" in args:
+        container_secrets.append({"name": "GITHUB_TOKEN", "valueFrom": args["github_arn"]})
+
     return json.dumps([{
         "name": "paperclip-server",
         "image": image_uri,
@@ -100,13 +113,7 @@ def _render_container_definitions(args: list[str]) -> str:
             {"name": "PAPERCLIP_MIGRATION_AUTO_APPLY", "value": "true"},
             {"name": "HEARTBEAT_SCHEDULER_ENABLED", "value": "true"},
         ],
-        "secrets": [
-            {"name": "DATABASE_URL", "valueFrom": db_arn},
-            {"name": "BETTER_AUTH_SECRET", "valueFrom": auth_arn},
-            {"name": "ANTHROPIC_API_KEY", "valueFrom": anthropic_arn},
-            {"name": "OPENAI_API_KEY", "valueFrom": openai_arn},
-            {"name": "GITHUB_TOKEN", "valueFrom": github_arn},
-        ],
+        "secrets": container_secrets,
         "mountPoints": [{"sourceVolume": "paperclip-data", "containerPath": "/paperclip", "readOnly": False}],
         "healthCheck": {
             "command": ["CMD-SHELL", "curl -f http://localhost:3100/api/health || exit 1"],
@@ -118,7 +125,7 @@ def _render_container_definitions(args: list[str]) -> str:
         "logConfiguration": {
             "logDriver": "awslogs",
             "options": {
-                "awslogs-group": log_group_name,
+                "awslogs-group": args["log_group_name"],
                 "awslogs-region": _region.name,
                 "awslogs-stream-prefix": "server",
             },
@@ -126,14 +133,18 @@ def _render_container_definitions(args: list[str]) -> str:
     }])
 
 
-container_definitions = pulumi.Output.all(
-    log_group.name,
-    secrets.database_url_secret.arn,
-    secrets.better_auth_secret.arn,
-    secrets.anthropic_api_key_secret.arn,
-    secrets.openai_api_key_secret.arn,
-    secrets.github_token_secret.arn,
-).apply(_render_container_definitions)
+_container_definition_inputs = {
+    "log_group_name": log_group.name,
+    "database_url_arn": secrets.database_url_secret.arn,
+    "better_auth_arn": secrets.better_auth_secret.arn,
+    "claude_oauth_arn": secrets.claude_code_oauth_token_secret.arn,
+}
+if secrets.openai_api_key_secret is not None:
+    _container_definition_inputs["openai_arn"] = secrets.openai_api_key_secret.arn
+if secrets.github_token_secret is not None:
+    _container_definition_inputs["github_arn"] = secrets.github_token_secret.arn
+
+container_definitions = pulumi.Output.all(**_container_definition_inputs).apply(_render_container_definitions)
 
 task_definition = aws.ecs.TaskDefinition(
     "paperclip-task",

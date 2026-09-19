@@ -69,8 +69,20 @@ deployed infrastructure — the one exception today is
 README's post-deploy hardening section).
 
 The container's environment/secrets list in `src/compute.py`
-(`_render_container_definitions`) should track `docker/ecs-task-definition.json`
-in the `paperclip` repo — if that template changes, mirror the change here.
+(`_render_container_definitions`) started from `docker/ecs-task-definition.json`
+in the `paperclip` repo but has since diverged deliberately: this stack uses
+`CLAUDE_CODE_OAUTH_TOKEN` (Claude subscription quota, via `claude
+setup-token`) instead of a metered `ANTHROPIC_API_KEY`, and `OPENAI_API_KEY`
+/ `GITHUB_TOKEN` are optional (`src/config.py` uses `cfg.get_secret`, not
+`cfg.require_secret`) — `src/secrets.py` and `src/compute.py` only create
+the Secrets Manager entry / container secret / IAM resource grant for
+whichever of those two are actually configured. Claude's `CLAUDE_CODE_OAUTH_TOKEN`
+is a portable bearer token generated once locally, so it works cleanly as a
+plain secret. Codex's subscription-login equivalent (`~/.codex/auth.json`) is
+not portable the same way — paperclip's adapter docs describe it as
+host-owns-auth, tied to whichever machine ran `codex login`, which doesn't
+map onto an ephemeral ECS task. That's why Codex stays on API-key mode here
+instead — see `paperclip/docs/adapters/codex-local.md`.
 
 ## Verifying changes
 
@@ -85,19 +97,22 @@ uv run python -m compileall -q paperclip.py src tests
 
 ```bash
 pulumi stack select rolandtritsch/paperclip/paperclip
-pulumi config set aws:region us-east-1   # only needed once per checkout; Pulumi.<stack>.yaml is gitignored
+pulumi config set aws:region eu-west-1   # only needed once per checkout; Pulumi.<stack>.yaml is gitignored; must match pulumi-aws's region (default VPC lookup)
 pulumi preview
 ```
 
 Expected resources: 4 security groups, EFS filesystem + 2 mount targets, RDS
-instance + subnet group, 5 Secrets Manager secrets, ECR repository, log
-group, 2 IAM roles + 2 policies, ECS cluster + task definition, ALB + target
-group + 2 listeners, ACM certificate + validation record, ECS service, Route
-53 record.
+instance + subnet group, ECR repository, log group, 2 IAM roles + 2
+policies, ECS cluster + task definition, ALB + target group + 2 listeners,
+ACM certificate + validation record, ECS service, Route 53 record, plus 3
+Secrets Manager secrets (`database-url`, `better-auth-secret`,
+`claude-code-oauth-token`) always and one more each for `openai-api-key` /
+`github-token` only if those config values are set.
 
-`pulumi preview` fails fast if `anthropic_api_key`, `openai_api_key`, or
-`github_token` aren't set — `cfg.require_secret` in `src/config.py` enforces
-this before any AWS calls happen.
+`pulumi preview` fails fast if `claude_code_oauth_token` isn't set —
+`cfg.require_secret` in `src/config.py` enforces this before any AWS calls
+happen. `openai_api_key` and `github_token` use `cfg.get_secret` and are
+genuinely optional.
 
 ### Gotcha: the `[build-system]` table in `pyproject.toml` is required
 

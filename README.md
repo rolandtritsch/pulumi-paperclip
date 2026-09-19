@@ -28,16 +28,22 @@ pulumi stack init paperclip
 pulumi stack select rolandtritsch/paperclip/paperclip
 ```
 
-Set the region (not committed — `Pulumi.<stack>.yaml` is gitignored):
+Set the region (not committed — `Pulumi.<stack>.yaml` is gitignored). Use the same region as `pulumi-aws` (`eu-west-1`) — that's where the default VPC this stack looks up actually lives:
 
 ```bash
-pulumi config set aws:region us-east-1
+pulumi config set aws:region eu-west-1
 ```
 
-Set the required secrets. These are never committed; they live encrypted in Pulumi state:
+Set the required secret. It's never committed; it lives encrypted in Pulumi state. Generate it locally where you're logged into your Claude subscription — this uses subscription quota, not metered Anthropic API billing:
 
 ```bash
-pulumi config set --secret anthropic_api_key "sk-ant-..."
+claude setup-token
+pulumi config set --secret claude_code_oauth_token "<token printed above>"
+```
+
+Optionally, set these too if paperclip will run Codex agents or clone/push to private GitHub repos — leave them unset otherwise:
+
+```bash
 pulumi config set --secret openai_api_key "sk-..."
 pulumi config set --secret github_token "ghp_..."
 ```
@@ -51,9 +57,9 @@ All deployment settings use `pulumi config`; there are no deployment settings to
 | Key | Required | Default | Description |
 | --- | --- | --- | --- |
 | `aws:region` | Yes | None | AWS region for the stack. |
-| `anthropic_api_key` | Yes | None | Injected into the task as `ANTHROPIC_API_KEY`. |
-| `openai_api_key` | Yes | None | Injected into the task as `OPENAI_API_KEY`. |
-| `github_token` | Yes | None | Injected into the task as `GITHUB_TOKEN`. |
+| `claude_code_oauth_token` | Yes | None | From `claude setup-token`. Injected as `CLAUDE_CODE_OAUTH_TOKEN`; uses Claude subscription quota instead of a metered `ANTHROPIC_API_KEY`. |
+| `openai_api_key` | No | None | Injected as `OPENAI_API_KEY` only if set. Needed for Codex agents; paperclip's own docs recommend API-key mode (not a ChatGPT-subscription login) for remote/ECS deployments — see CLAUDE.md. |
+| `github_token` | No | None | Injected as `GITHUB_TOKEN` only if set. Needed for cloning/pushing to private GitHub repos. |
 | `hostname` | No | `paperclip.tritsch.org` | Public hostname. Must be a subdomain of a zone `pulumi-aws` hosts in Route 53. |
 | `image_tag` | No | `latest` | ECR image tag the ECS task pulls. |
 | `task_cpu` / `task_memory` | No | `1024` / `2048` | Fargate task size (1 vCPU / 2 GB). Must be a [valid Fargate pairing][fargate-sizing]. |

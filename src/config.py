@@ -30,6 +30,11 @@ desired_count = positive_int("desired_count", cfg.get_int("desired_count") or 1,
 
 # Secrets: set via `pulumi config set --secret <key> <value>`. Never hardcode
 # these or commit Pulumi.<stack>.yaml (it's gitignored).
-anthropic_api_key = cfg.require_secret("anthropic_api_key")
-openai_api_key = cfg.require_secret("openai_api_key")
-github_token = cfg.require_secret("github_token")
+#
+# claude_code_oauth_token uses Claude subscription quota (via `claude
+# setup-token`) instead of metered Anthropic API billing. openai_api_key and
+# github_token are optional: only set them if paperclip will actually run
+# Codex or clone/push to private GitHub repos.
+claude_code_oauth_token = cfg.require_secret("claude_code_oauth_token")
+openai_api_key = cfg.get_secret("openai_api_key")
+github_token = cfg.get_secret("github_token")
