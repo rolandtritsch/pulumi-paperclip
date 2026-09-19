@@ -146,6 +146,24 @@ if secrets.github_token_secret is not None:
 
 container_definitions = pulumi.Output.all(**_container_definition_inputs).apply(_render_container_definitions)
 
+# The container's "secrets" block references Secret ARNs, which exist as soon
+# as the (initially empty) aws.secretsmanager.Secret is created — Pulumi's
+# Output-based dependency tracking alone doesn't force the ECS service to
+# wait for the corresponding SecretVersion (the thing that actually puts an
+# AWSCURRENT value in it) to finish. Without this explicit depends_on, ECS can
+# start placing tasks that fail with "can't find secret value for staging
+# label: AWSCURRENT" while a slow dependency (e.g. RDS becoming available for
+# database_url) is still in flight.
+_secret_version_resources = [
+    secrets.database_url_secret_version,
+    secrets.better_auth_secret_version,
+    secrets.claude_code_oauth_token_secret_version,
+]
+if secrets.openai_api_key_secret_version is not None:
+    _secret_version_resources.append(secrets.openai_api_key_secret_version)
+if secrets.github_token_secret_version is not None:
+    _secret_version_resources.append(secrets.github_token_secret_version)
+
 task_definition = aws.ecs.TaskDefinition(
     "paperclip-task",
     family="paperclip-server",
@@ -165,4 +183,5 @@ task_definition = aws.ecs.TaskDefinition(
         },
     }],
     tags={"Name": "paperclip-task"},
+    opts=pulumi.ResourceOptions(depends_on=_secret_version_resources),
 )

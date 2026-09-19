@@ -39,7 +39,10 @@ instance = aws.rds.Instance(
     tags={"Name": "paperclip-db"},
 )
 
-# instance.endpoint already includes the port ("host:port").
+# instance.endpoint already includes the port ("host:port"). RDS's default
+# postgres17 parameter group enforces rds.force_ssl=1, so the URL must
+# request SSL or postgres.js gets a "no pg_hba.conf entry ... no encryption"
+# auth failure.
 database_url = pulumi.Output.all(instance.endpoint, master_password.result).apply(
-    lambda args: f"postgresql://paperclip:{args[1]}@{args[0]}/paperclip"
+    lambda args: f"postgresql://paperclip:{args[1]}@{args[0]}/paperclip?sslmode=require"
 )
