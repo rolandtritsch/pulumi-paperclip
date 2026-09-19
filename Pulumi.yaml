@@ -1,0 +1,8 @@
+name: paperclip
+description: The Pulumi stack for the paperclip AWS deployment (ECS Fargate, RDS, EFS, ALB)
+runtime:
+  name: python
+  options:
+    toolchain: uv
+    virtualenv: .venv
+main: paperclip.py

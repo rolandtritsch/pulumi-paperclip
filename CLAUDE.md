@@ -1,0 +1,132 @@
+# Developer Guide
+
+This guide describes repository structure and verification. See [README.md][]
+for deployment and operator usage.
+
+## Project structure
+
+```text
+pulumi-paperclip/
+├── Pulumi.yaml          # Pulumi Python and uv project metadata
+├── pyproject.toml       # Python dependencies
+├── paperclip.py         # Entry point and stack outputs
+├── Makefile             # Operator and verification commands
+├── tests/                # Config validation tests
+└── src/
+    ├── config.py         # Pulumi configuration
+    ├── validation.py      # Pure configuration validation helpers
+    ├── network.py         # Default VPC and public subnet lookup
+    ├── security.py         # ALB / ECS / RDS / EFS security groups
+    ├── storage.py           # EFS filesystem and mount targets
+    ├── database.py           # RDS Postgres instance
+    ├── secrets.py             # Secrets Manager entries
+    ├── compute.py              # ECR, log group, IAM roles, ECS cluster + task definition
+    ├── loadbalancer.py          # ALB, ACM certificate (DNS-validated), listeners
+    ├── dns.py                    # Route53 record for the public hostname
+    └── service.py                 # ECS service wiring task def + ALB + network
+```
+
+The resource dependency graph is:
+
+```text
+validation → config
+                ↓
+           network → security
+                ↓         ↓
+           storage    (secrets depends on database)
+                ↓         ↓
+           database → secrets
+                     ↓
+                  compute → loadbalancer → dns
+                     ↓
+                  service
+                     ↓
+                paperclip.py
+```
+
+Keep implementation files under 400 lines (per the user's global file-size
+convention).
+
+## Making changes
+
+Edit the layer that owns the behavior:
+
+- Networking (VPC/subnets): `src/network.py`
+- Security group rules: `src/security.py`
+- Persistent instance storage (EFS): `src/storage.py`
+- Database: `src/database.py`
+- Secrets Manager entries: `src/secrets.py`
+- ECR, IAM roles, ECS cluster, task definition (container env/secrets/health
+  check): `src/compute.py`
+- ALB, ACM certificate, listeners: `src/loadbalancer.py`
+- DNS: `src/dns.py`
+- ECS service (desired count, load balancer attachment): `src/service.py`
+
+Deployment settings belong in Pulumi config (`src/config.py` + `pulumi config
+set`). Do not add environment-variable or source-edit configuration for
+deployed infrastructure — the one exception today is
+`PAPERCLIP_AUTH_DISABLE_SIGN_UP`, which isn't wired to config yet (see
+README's post-deploy hardening section).
+
+The container's environment/secrets list in `src/compute.py`
+(`_render_container_definitions`) should track `docker/ecs-task-definition.json`
+in the `paperclip` repo — if that template changes, mirror the change here.
+
+## Verifying changes
+
+### Syntax and unit tests
+
+```bash
+make test
+uv run python -m compileall -q paperclip.py src tests
+```
+
+### Pulumi preview (no AWS changes)
+
+```bash
+pulumi stack select rolandtritsch/paperclip/paperclip
+pulumi config set aws:region us-east-1   # only needed once per checkout; Pulumi.<stack>.yaml is gitignored
+pulumi preview
+```
+
+Expected resources: 4 security groups, EFS filesystem + 2 mount targets, RDS
+instance + subnet group, 5 Secrets Manager secrets, ECR repository, log
+group, 2 IAM roles + 2 policies, ECS cluster + task definition, ALB + target
+group + 2 listeners, ACM certificate + validation record, ECS service, Route
+53 record.
+
+`pulumi preview` fails fast if `anthropic_api_key`, `openai_api_key`, or
+`github_token` aren't set — `cfg.require_secret` in `src/config.py` enforces
+this before any AWS calls happen.
+
+### Gotcha: the `[build-system]` table in `pyproject.toml` is required
+
+Pulumi's Python runtime (with `toolchain: uv`) invokes the venv's interpreter
+directly rather than through `uv run`, so it does **not** add the project
+root to `sys.path`. Without a `[build-system]` table, `uv sync` treats this
+as a non-buildable project and never installs `src` into the venv, so `from
+src import compute` fails with `ModuleNotFoundError` only when run through
+`pulumi preview`/`pulumi up` — plain `uv run python paperclip.py` will not
+reproduce it, since `uv run` does add the project root. Keep `[build-system]`
+in place so `uv sync` installs this project (and `src`) as an editable
+package.
+
+### DNS lookup, not a StackReference
+
+`src/loadbalancer.py` and `src/dns.py` each call
+`aws.route53.get_zone(name=config.zone_name)` as a read-only data source
+against the zone `pulumi-aws` already owns (`tritsch.org`), rather than a
+`pulumi.StackReference`. This keeps the two stacks decoupled: `pulumi-aws`
+never needs to export anything, and this stack only ever adds its own
+record into a zone it doesn't manage the lifecycle of.
+
+## Dependencies
+
+Managed via [uv][]:
+
+```bash
+uv add <package>
+```
+
+[README.md]: README.md
+[uv]: https://docs.astral.sh/uv/
