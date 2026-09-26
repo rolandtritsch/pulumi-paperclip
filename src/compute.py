@@ -82,6 +82,27 @@ task_role = aws.iam.Role(
     tags={"Name": "paperclip-ecs-task-role"},
 )
 
+# Required for `aws ecs execute-command` (ECS Exec) — used to run one-off
+# CLI commands like `paperclipai auth bootstrap-ceo` inside the running
+# task, since Fargate has no SSH/host access.
+task_role_exec_policy = aws.iam.RolePolicy(
+    "paperclip-ecs-task-exec-policy",
+    role=task_role.id,
+    policy=json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Action": [
+                "ssmmessages:CreateControlChannel",
+                "ssmmessages:CreateDataChannel",
+                "ssmmessages:OpenControlChannel",
+                "ssmmessages:OpenDataChannel",
+            ],
+            "Resource": "*",
+        }],
+    }),
+)
+
 
 def _render_container_definitions(args: dict) -> str:
     container_secrets = [
@@ -111,6 +132,7 @@ def _render_container_definitions(args: dict) -> str:
             {"name": "PAPERCLIP_DEPLOYMENT_EXPOSURE", "value": "public"},
             {"name": "PAPERCLIP_PUBLIC_URL", "value": f"https://{config.hostname}"},
             {"name": "PAPERCLIP_MIGRATION_AUTO_APPLY", "value": "true"},
+            {"name": "PAPERCLIP_AUTH_DISABLE_SIGN_UP", "value": "true" if config.disable_sign_up else "false"},
             {"name": "HEARTBEAT_SCHEDULER_ENABLED", "value": "true"},
         ],
         "secrets": container_secrets,

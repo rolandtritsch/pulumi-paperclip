@@ -28,6 +28,11 @@ log_retention_days = validate_log_retention(cfg.get_int("log_retention_days") or
 
 desired_count = positive_int("desired_count", cfg.get_int("desired_count") or 1, 0)
 
+# Defaults to False so a fresh deployment isn't locked out of sign-up before
+# its first admin has bootstrapped. Flip to True once that's done — see the
+# README's post-deploy hardening section.
+disable_sign_up = cfg.get_bool("disable_sign_up") or False
+
 # Secrets: set via `pulumi config set --secret <key> <value>`. Never hardcode
 # these or commit Pulumi.<stack>.yaml (it's gitignored).
 #

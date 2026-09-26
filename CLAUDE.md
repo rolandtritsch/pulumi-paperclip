@@ -64,9 +64,9 @@ Edit the layer that owns the behavior:
 
 Deployment settings belong in Pulumi config (`src/config.py` + `pulumi config
 set`). Do not add environment-variable or source-edit configuration for
-deployed infrastructure — the one exception today is
-`PAPERCLIP_AUTH_DISABLE_SIGN_UP`, which isn't wired to config yet (see
-README's post-deploy hardening section).
+deployed infrastructure — `PAPERCLIP_AUTH_DISABLE_SIGN_UP` is driven by the
+`disable_sign_up` config flag (see README's post-deploy hardening section),
+not a hardcoded edit.
 
 The container's environment/secrets list in `src/compute.py`
 (`_render_container_definitions`) started from `docker/ecs-task-definition.json`

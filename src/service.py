@@ -14,6 +14,7 @@ service = aws.ecs.Service(
     task_definition=compute.task_definition.arn,
     desired_count=config.desired_count,
     launch_type="FARGATE",
+    enable_execute_command=True,
     deployment_circuit_breaker={"enable": True, "rollback": True},
     network_configuration={
         "subnets": network.subnet_ids,

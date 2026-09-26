@@ -67,6 +67,7 @@ All deployment settings use `pulumi config`; there are no deployment settings to
 | `db_allocated_storage` | No | `20` | RDS storage in GiB. |
 | `log_retention_days` | No | `30` | CloudWatch Logs retention. |
 | `desired_count` | No | `1` | ECS service desired task count. |
+| `disable_sign_up` | No | `false` | Injected as `PAPERCLIP_AUTH_DISABLE_SIGN_UP`. Set to `true` once the first admin has bootstrapped, to block further public self-registration. |
 
 ## Usage
 
@@ -110,7 +111,13 @@ RDS is created with `skip_final_snapshot=False`, so `pulumi destroy` leaves a fi
 
 ## Post-deploy hardening
 
-After the first user signs up (which grants admin role), disable public sign-up. This stack doesn't expose that as a config toggle yet — add `PAPERCLIP_AUTH_DISABLE_SIGN_UP=true` to the environment list in `src/compute.py` and `make up`, or follow the manual task-definition override in the "Post-Deploy Security Hardening" section of `paperclip/docs/deploy/aws-ecs.md`.
+After the first admin has bootstrapped (see `paperclip/docs/deploy/aws-ecs.md`'s "Post-Deploy Security Hardening" section), disable public sign-up:
+
+```bash
+pulumi config set disable_sign_up true
+make up
+make force-deploy
+```
 
 [Pulumi]: https://www.pulumi.com
 [paperclip]: ../paperclip
