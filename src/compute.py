@@ -3,6 +3,7 @@ import json
 import pulumi
 import pulumi_aws as aws
 
+from . import company_secrets
 from . import config
 from . import secrets
 from . import storage
@@ -57,8 +58,6 @@ _managed_secret_arns = [
     secrets.better_auth_secret.arn,
     secrets.claude_code_oauth_token_secret.arn,
 ]
-if secrets.openai_api_key_secret is not None:
-    _managed_secret_arns.append(secrets.openai_api_key_secret.arn)
 if secrets.github_token_secret is not None:
     _managed_secret_arns.append(secrets.github_token_secret.arn)
 
@@ -103,6 +102,29 @@ task_role_exec_policy = aws.iam.RolePolicy(
     }),
 )
 
+# Runtime read access to the company-vault backing secrets for the server
+# process: linked `external_reference` vault secrets resolve via the AWS SDK
+# with task-role credentials. Scoped to exactly the ARNs Pulumi manages
+# (see src/company_secrets.py). Only created while at least one such secret
+# exists — an IAM policy with an empty Resource list is invalid.
+task_role_secrets_policy = None
+if company_secrets.runtime_secret_arns:
+    task_role_secrets_policy = aws.iam.RolePolicy(
+        "paperclip-ecs-task-secrets-policy",
+        role=task_role.id,
+        policy=pulumi.Output.all(*company_secrets.runtime_secret_arns).apply(lambda arns: json.dumps({
+            "Version": "2012-10-17",
+            "Statement": [{
+                "Effect": "Allow",
+                "Action": [
+                    "secretsmanager:GetSecretValue",
+                    "secretsmanager:DescribeSecret",
+                ],
+                "Resource": arns,
+            }],
+        })),
+    )
+
 
 def _render_container_definitions(args: dict) -> str:
     container_secrets = [
@@ -110,8 +132,6 @@ def _render_container_definitions(args: dict) -> str:
         {"name": "BETTER_AUTH_SECRET", "valueFrom": args["better_auth_arn"]},
         {"name": "CLAUDE_CODE_OAUTH_TOKEN", "valueFrom": args["claude_oauth_arn"]},
     ]
-    if "openai_arn" in args:
-        container_secrets.append({"name": "OPENAI_API_KEY", "valueFrom": args["openai_arn"]})
     if "github_arn" in args:
         container_secrets.append({"name": "GITHUB_TOKEN", "valueFrom": args["github_arn"]})
 
@@ -134,6 +154,13 @@ def _render_container_definitions(args: dict) -> str:
             {"name": "PAPERCLIP_MIGRATION_AUTO_APPLY", "value": "true"},
             {"name": "PAPERCLIP_AUTH_DISABLE_SIGN_UP", "value": "true" if config.disable_sign_up else "false"},
             {"name": "HEARTBEAT_SCHEDULER_ENABLED", "value": "true"},
+            # Instance vault backed by AWS Secrets Manager (single place for
+            # agent secrets: Pulumi owns values, instance links external
+            # references — see src/company_secrets.py).
+            {"name": "PAPERCLIP_SECRETS_PROVIDER", "value": "aws_secrets_manager"},
+            {"name": "PAPERCLIP_SECRETS_AWS_REGION", "value": _region.name},
+            {"name": "PAPERCLIP_SECRETS_AWS_DEPLOYMENT_ID", "value": config.secrets_aws_deployment_id},
+            {"name": "PAPERCLIP_SECRETS_AWS_KMS_KEY_ID", "value": company_secrets.aws_default_kms_key_id},
         ],
         "secrets": container_secrets,
         "mountPoints": [{"sourceVolume": "paperclip-data", "containerPath": "/paperclip", "readOnly": False}],
@@ -161,8 +188,6 @@ _container_definition_inputs = {
     "better_auth_arn": secrets.better_auth_secret.arn,
     "claude_oauth_arn": secrets.claude_code_oauth_token_secret.arn,
 }
-if secrets.openai_api_key_secret is not None:
-    _container_definition_inputs["openai_arn"] = secrets.openai_api_key_secret.arn
 if secrets.github_token_secret is not None:
     _container_definition_inputs["github_arn"] = secrets.github_token_secret.arn
 
@@ -181,8 +206,6 @@ _secret_version_resources = [
     secrets.better_auth_secret_version,
     secrets.claude_code_oauth_token_secret_version,
 ]
-if secrets.openai_api_key_secret_version is not None:
-    _secret_version_resources.append(secrets.openai_api_key_secret_version)
 if secrets.github_token_secret_version is not None:
     _secret_version_resources.append(secrets.github_token_secret_version)
 

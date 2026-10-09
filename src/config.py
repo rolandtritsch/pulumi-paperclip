@@ -37,9 +37,20 @@ disable_sign_up = cfg.get_bool("disable_sign_up") or False
 # these or commit Pulumi.<stack>.yaml (it's gitignored).
 #
 # claude_code_oauth_token uses Claude subscription quota (via `claude
-# setup-token`) instead of metered Anthropic API billing. openai_api_key and
-# github_token are optional: only set them if paperclip will actually run
-# Codex or clone/push to private GitHub repos.
+# setup-token`) instead of metered Anthropic API billing. github_token is
+# optional: only set it if paperclip will clone/push to private GitHub repos.
 claude_code_oauth_token = cfg.require_secret("claude_code_oauth_token")
-openai_api_key = cfg.get_secret("openai_api_key")
 github_token = cfg.get_secret("github_token")
+
+# Company-vault backing store (single place for agent secrets): values live
+# in AWS Secrets Manager under `paperclip/companies/<slug>/...` and the
+# paperclip instance links them as external references (see
+# src/company_secrets.py). Each is optional until its company is imported.
+openrouter_api_key = cfg.get_secret("openrouter_api_key")
+aoc_session = cfg.get_secret("aoc_session")
+
+# Deployment id for the instance's AWS Secrets Manager vault provider. Must
+# match PAPERCLIP_SECRETS_AWS_DEPLOYMENT_ID and must NOT equal the `companies`
+# path segment used below — Paperclip refuses to link secrets inside its own
+# managed `<prefix>/<deployment-id>/` namespace as external references.
+secrets_aws_deployment_id = cfg.get("secrets_aws_deployment_id") or "paperclip-prod"

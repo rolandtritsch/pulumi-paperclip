@@ -40,19 +40,7 @@ claude_code_oauth_token_secret_version = aws.secretsmanager.SecretVersion(
 )
 
 # Optional: only created when configured, so paperclip isn't forced to carry
-# credentials for providers/integrations it isn't using yet.
-openai_api_key_secret = None
-openai_api_key_secret_version = None
-if config.openai_api_key is not None:
-    openai_api_key_secret = aws.secretsmanager.Secret(
-        "paperclip-openai-api-key-secret", name=f"{_PREFIX}/openai-api-key"
-    )
-    openai_api_key_secret_version = aws.secretsmanager.SecretVersion(
-        "paperclip-openai-api-key-secret-version",
-        secret_id=openai_api_key_secret.id,
-        secret_string=config.openai_api_key,
-    )
-
+# credentials for integrations it isn't using yet.
 github_token_secret = None
 github_token_secret_version = None
 if config.github_token is not None:
