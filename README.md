@@ -117,6 +117,41 @@ make destroy
 
 RDS is created with `skip_final_snapshot=False`, so `pulumi destroy` leaves a final snapshot (`paperclip-db-final`) behind — delete it manually in the RDS console once you're sure it's not needed.
 
+ECR blocks the destroy while it still holds images — empty it first, then re-run:
+
+```bash
+REGION="$(pulumi config get aws:region)"
+aws ecr list-images --repository-name paperclip-server --region "$REGION" \
+  --query 'imageIds[].imageDigest' --output text \
+  | xargs -n1 -I{} aws ecr batch-delete-image --repository-name paperclip-server \
+      --region "$REGION" --image-ids imageDigest={}
+make destroy
+```
+
+If a stale `paperclip-db-final` snapshot from an earlier teardown blocks RDS deletion (`DBSnapshotAlreadyExists`), delete it (`aws rds delete-db-snapshot --db-snapshot-identifier paperclip-db-final`) and re-run. If the CLI is interrupted mid-destroy (e.g. a timeout during RDS deletion), reconcile with `pulumi refresh` before retrying.
+
+### Shutdown record: October 16, 2026
+
+The stack `rolandtritsch/paperclip/paperclip` was destroyed to stop all recurring cost. The data was disposable, so no backup was kept.
+
+Deleted: ECS service/task definition (4 vCPU / 16 GB Fargate), RDS instance `paperclip-db`, ALB + listeners + target group, EFS filesystem + mount targets, ECR repository `paperclip-server` (3 images deleted first), ACM certificate + validation records, the `paperclip.tritsch.org` Route 53 alias (the parent zone `tritsch.org` is owned by `pulumi-aws` and untouched), all Secrets Manager secrets, IAM roles/policies, CloudWatch log group, RDS subnet group. `https://paperclip.tritsch.org` no longer resolves.
+
+The run hit all three gotchas above: the first destroy timed out during RDS deletion (fixed with `pulumi refresh`, which dropped the already-deleted instance from state), a stale `paperclip-db-final` snapshot from September 19 blocked RDS re-deletion (deleted via CLI), and the non-empty ECR repo blocked the final pass (emptied via CLI). Final destroy completed with 0 resources in state.
+
+Left over: 9 automated RDS snapshots `rds:paperclip-db-2026-10-07` … `-10-15`. Automated snapshots cannot be deleted manually; they expire on their own by ~October 22 (7-day retention) at negligible cost.
+
+Stack history and `Pulumi.paperclip.yaml` (region, hostname, encrypted secrets) were kept — do not run `pulumi stack rm` unless you want to re-enter every secret from scratch.
+
+### Recreating after a teardown
+
+```bash
+make up
+make image-push
+curl -sf https://paperclip.tritsch.org/api/health
+```
+
+`pulumi up` recreates the certificate, DNS validation, ALB, and `paperclip.tritsch.org` alias automatically (a few minutes for ACM validation and ECS health checks). ECR is empty after a teardown, so push the image before expecting a healthy service. The database and EFS start empty; secrets (`claude_code_oauth_token`, `github_token`, …) are still in stack config. `disable_sign_up` is already `true`, so no post-deploy hardening step is needed for a throwaway instance — for a real one, follow [Deploying an update](#deploying-an-update) to roll a pinned `IMAGE_TAG` instead of `latest`.
+
 ## Post-deploy hardening
 
 After the first admin has bootstrapped (see `paperclip/docs/deploy/aws-ecs.md`'s "Post-Deploy Security Hardening" section), disable public sign-up:
