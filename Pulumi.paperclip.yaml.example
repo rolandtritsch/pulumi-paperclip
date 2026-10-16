@@ -1,0 +1,18 @@
+config:
+  aws:region: eu-west-1
+  paperclip:disable_sign_up: "true"
+  paperclip:task_cpu: "4096"
+  paperclip:task_memory: "16384"
+  # Secrets (set with `pulumi config set --secret <key> <value>`, never committed):
+  # paperclip:claude_code_oauth_token
+  # paperclip:github_token
+  # paperclip:openrouter_api_key
+  # paperclip:aoc_session
+  # Optional plaintext (defaults apply when unset):
+  # paperclip:hostname: paperclip.tritsch.org
+  # paperclip:image_tag: latest
+  # paperclip:db_instance_class: db.t4g.micro
+  # paperclip:db_allocated_storage: 20
+  # paperclip:log_retention_days: 30
+  # paperclip:desired_count: 1
+  # paperclip:secrets_aws_deployment_id: paperclip-prod
