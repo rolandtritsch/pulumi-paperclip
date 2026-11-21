@@ -128,3 +128,12 @@ uv add <package>
 
 [README.md]: README.md
 [uv]: https://docs.astral.sh/uv/
+
+### AoC runtime
+
+`src/aoc_runtime.py` owns the optional dedicated company execution service and
+its ECR repository, EFS, security groups, discovery, and IAM. Deployment is in
+two stages: repository first, then service after an image digest is configured.
+The image sources and company-binding helper live in the adjacent
+`pcc-aoc-solver-scala/runtime/` directory. Never inject company integration
+credentials into the task definition or grant the runtime the controller role.

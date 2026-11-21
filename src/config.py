@@ -38,3 +38,10 @@ _configured_grace = cfg.get_int("health_check_grace_seconds")
 health_check_grace_seconds = positive_int(
     "health_check_grace_seconds", 300 if _configured_grace is None else _configured_grace, 0
 )
+
+# The company runtime has its own image, storage, and execution identity.
+aoc_runtime_enabled = cfg.get_bool("aoc_runtime_enabled") or False
+aoc_runtime_image = cfg.get("aoc_runtime_image")
+aoc_runtime_ssh_public_key = cfg.get("aoc_runtime_ssh_public_key")
+if aoc_runtime_enabled and not aoc_runtime_ssh_public_key:
+    raise ValueError("aoc_runtime_enabled requires aoc_runtime_ssh_public_key")

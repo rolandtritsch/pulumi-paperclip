@@ -11,3 +11,8 @@ config:
   # paperclip:db_allocated_storage: 20
   # paperclip:log_retention_days: 30
   # paperclip:desired_count: 1
+
+  # Dedicated company runtime (optional):
+  # paperclip:aoc_runtime_enabled: "true"
+  # paperclip:aoc_runtime_ssh_public_key: ssh-ed25519 <public-key> paperclip-aoc-runtime
+  # paperclip:aoc_runtime_image: <ECR-repository>@sha256:<digest>

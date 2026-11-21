@@ -137,3 +137,22 @@ AWS_PROFILE=roland make up
 [aws-cli]: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html
 [fargate-sizing]: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-cpu-memory-error.html
 [CLAUDE.md]: CLAUDE.md
+
+## Dedicated AoC execution environment
+
+Set `aoc_runtime_enabled=true` and `aoc_runtime_ssh_public_key` to create the
+company runtime image repository. Publish the image using the adjacent
+`pcc-aoc-solver-scala/runtime/publish.py` script, then set `aoc_runtime_image` to
+its immutable `repository@sha256:...` reference and deploy again.
+
+The runtime is a separate Fargate service (2 vCPU, 8 GiB), reached through
+Paperclip's SSH environment driver at `aocRuntimeHost`. Only the controller's
+security group can reach port 22. Dedicated encrypted EFS stores workspace data,
+caches, and host keys; it does not share the controller's filesystem. Runtime
+IAM grants ECS Exec management only. The service has outbound internet access
+for GitHub, Maven, OpenRouter, and Advent of Code.
+
+Configure the live company using the runtime repository's instructions. The
+client SSH private key belongs in Paperclip-encrypted storage, not Pulumi config.
+Keep the runtime enabled and retain its EFS until all outstanding workspace work
+has been restored or published. Roll back by deploying the previous image digest.

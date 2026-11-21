@@ -11,6 +11,9 @@ from src import dns
 from src import loadbalancer
 from src import service
 from src import storage
+from src.aoc_runtime import create_runtime
+
+create_runtime()
 
 pulumi.export("clusterName", compute.cluster.name)
 pulumi.export("serviceName", service.service.name)
