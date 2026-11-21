@@ -8,19 +8,9 @@ from . import config
 from . import secrets
 from . import storage
 
-_caller_identity = aws.get_caller_identity()
 _region = aws.get_region()
 
-repository = aws.ecr.Repository(
-    "paperclip-ecr",
-    name="paperclip-server",
-    image_scanning_configuration={"scan_on_push": True},
-    tags={"Name": "paperclip-ecr"},
-)
-
-# account_id/region.name resolve synchronously (data sources with no
-# upstream Output dependencies), so this can stay a plain f-string.
-image_uri = f"{_caller_identity.account_id}.dkr.ecr.{_region.name}.amazonaws.com/paperclip-server:{config.image_tag}"
+image_uri = f"{config.image_repository}:{config.image_tag}"
 
 log_group = aws.cloudwatch.LogGroup(
     "paperclip-log-group",

@@ -14,7 +14,6 @@ from src import secrets
 from src import service
 from src import storage
 
-pulumi.export("ecrRepositoryUrl", compute.repository.repository_url)
 pulumi.export("clusterName", compute.cluster.name)
 pulumi.export("serviceName", service.service.name)
 pulumi.export("albDnsName", loadbalancer.load_balancer.dns_name)

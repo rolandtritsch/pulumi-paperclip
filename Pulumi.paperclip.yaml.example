@@ -3,6 +3,8 @@ config:
   paperclip:disable_sign_up: "true"
   paperclip:task_cpu: "4096"
   paperclip:task_memory: "16384"
+  paperclip:image_repository: ghcr.io/rolandtritsch/paperclip
+  paperclip:image_tag: sha-03cdb6a
   # Secrets (set with `pulumi config set --secret <key> <value>`, never committed):
   # paperclip:claude_code_oauth_token
   # paperclip:github_token
@@ -10,7 +12,6 @@ config:
   # paperclip:aoc_session
   # Optional plaintext (defaults apply when unset):
   # paperclip:hostname: paperclip.tritsch.org
-  # paperclip:image_tag: latest
   # paperclip:db_instance_class: db.t4g.micro
   # paperclip:db_allocated_storage: 20
   # paperclip:log_retention_days: 30

@@ -12,7 +12,8 @@ cfg = pulumi.Config()
 hostname = validate_hostname(cfg.get("hostname") or "paperclip.tritsch.org")
 zone_name = derive_zone_name(hostname)
 
-image_tag = cfg.get("image_tag") or "latest"
+image_repository = cfg.get("image_repository") or "ghcr.io/rolandtritsch/paperclip"
+image_tag = cfg.require("image_tag")
 
 task_cpu, task_memory = validate_task_size(
     cfg.get("task_cpu") or "1024",

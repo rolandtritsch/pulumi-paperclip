@@ -21,7 +21,7 @@ pulumi-paperclip/
     ├── database.py           # RDS Postgres instance
     ├── secrets.py             # Secrets Manager entries
     ├── company_secrets.py     # Company-vault backing secrets (Pulumi-owned values, instance links external refs)
-    ├── compute.py              # ECR, log group, IAM roles, ECS cluster + task definition
+    ├── compute.py              # Log group, IAM roles, ECS cluster + task definition
     ├── loadbalancer.py          # ALB, ACM certificate (DNS-validated), listeners
     ├── dns.py                    # Route53 record for the public hostname
     └── service.py                 # ECS service wiring task def + ALB + network
@@ -57,7 +57,7 @@ Edit the layer that owns the behavior:
 - Persistent instance storage (EFS): `src/storage.py`
 - Database: `src/database.py`
 - Secrets Manager entries: `src/secrets.py`
-- ECR, IAM roles, ECS cluster, task definition (container env/secrets/health
+- IAM roles, ECS cluster, task definition (container env/secrets/health
   check): `src/compute.py`
 - ALB, ACM certificate, listeners: `src/loadbalancer.py`
 - DNS: `src/dns.py`
@@ -104,7 +104,7 @@ pulumi preview
 ```
 
 Expected resources: 4 security groups, EFS filesystem + 2 mount targets, RDS
-instance + subnet group, ECR repository, log group, 2 IAM roles + 2
+instance + subnet group, log group, 2 IAM roles + 2
 policies, ECS cluster + task definition, ALB + target group + 2 listeners,
 ACM certificate + validation record, ECS service, Route 53 record, plus 3
 Secrets Manager secrets (`database-url`, `better-auth-secret`,

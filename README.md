@@ -9,8 +9,7 @@ This translates the manual walkthrough in `paperclip/docs/deploy/aws-ecs.md` int
 - [Pulumi][] installed and configured
 - [uv][] installed (Python toolchain)
 - AWS credentials configured (e.g. via [aws-cli][]), with access to the same account as `pulumi-aws`
-- [Docker][] installed locally (for building and pushing the image)
-- The `paperclip` repo cloned as a sibling directory (`../paperclip` by default)
+- A published public image in `ghcr.io/rolandtritsch/paperclip`
 
 ## Setup
 
@@ -69,7 +68,8 @@ All deployment settings use `pulumi config`; there are no deployment settings to
 | `aoc_session` | No | None | Company-vault backing value for `AOC_SESSION`, stored as `paperclip/companies/aoc-solver-2025/aoc-session`. Set it once its company is imported. |
 | `secrets_aws_deployment_id` | No | `paperclip-prod` | Deployment id for the instance's AWS Secrets Manager vault provider (`PAPERCLIP_SECRETS_AWS_DEPLOYMENT_ID`). Must not collide with the `companies` path segment. |
 | `hostname` | No | `paperclip.tritsch.org` | Public hostname. Must be a subdomain of a zone `pulumi-aws` hosts in Route 53. |
-| `image_tag` | No | `latest` | ECR image tag the ECS task pulls. |
+| `image_repository` | No | `ghcr.io/rolandtritsch/paperclip` | Container repository ECS pulls directly from. |
+| `image_tag` | Yes | None | Published image tag, for example `sha-03cdb6a`. |
 | `task_cpu` / `task_memory` | No | `1024` / `2048` | Fargate task size (1 vCPU / 2 GB). Must be a [valid Fargate pairing][fargate-sizing]. |
 | `db_instance_class` | No | `db.t4g.micro` | RDS instance class. |
 | `db_allocated_storage` | No | `20` | RDS storage in GiB. |
@@ -82,51 +82,37 @@ All deployment settings use `pulumi config`; there are no deployment settings to
 Run tests, then preview and deploy:
 
 ```bash
+pulumi config set image_repository ghcr.io/rolandtritsch/paperclip
+pulumi config set image_tag sha-03cdb6a
 make test
-make preview
-make up
-```
-
-Build and push the paperclip server image, then verify:
-
-```bash
-make image-push
+AWS_PROFILE=roland pulumi preview
+AWS_PROFILE=roland make up
 curl -sf https://paperclip.tritsch.org/api/health
 ```
 
 ### Deploying an update
 
 ```bash
-make image-push IMAGE_TAG=2026.420.0
-make force-deploy
+pulumi config set image_tag <published-tag>
+AWS_PROFILE=roland pulumi preview
+AWS_PROFILE=roland make up
 ```
 
-`force-deploy` triggers a rolling ECS deployment of the current `image_tag`; the deployment circuit breaker rolls back automatically if the new task fails its health check.
+ECS pulls the public GHCR image directly; no local build, ECR repository, or registry credentials are needed. Updating the tag creates a new task definition and rolls out the service. The deployment circuit breaker rolls back automatically if the new task fails its health check.
 
 ### Logs
 
 ```bash
-make logs
+aws logs tail /ecs/paperclip --follow --region eu-west-1 --profile roland
 ```
 
 ### Tear down
 
 ```bash
-make destroy
+AWS_PROFILE=roland pulumi destroy
 ```
 
 RDS is created with `skip_final_snapshot=False`, so `pulumi destroy` leaves a final snapshot (`paperclip-db-final`) behind — delete it manually in the RDS console once you're sure it's not needed.
-
-ECR blocks the destroy while it still holds images — empty it first, then re-run:
-
-```bash
-REGION="$(pulumi config get aws:region)"
-aws ecr list-images --repository-name paperclip-server --region "$REGION" \
-  --query 'imageIds[].imageDigest' --output text \
-  | xargs -n1 -I{} aws ecr batch-delete-image --repository-name paperclip-server \
-      --region "$REGION" --image-ids imageDigest={}
-make destroy
-```
 
 If a stale `paperclip-db-final` snapshot from an earlier teardown blocks RDS deletion (`DBSnapshotAlreadyExists`), delete it (`aws rds delete-db-snapshot --db-snapshot-identifier paperclip-db-final`) and re-run. If the CLI is interrupted mid-destroy (e.g. a timeout during RDS deletion), reconcile with `pulumi refresh` before retrying.
 
@@ -146,11 +132,10 @@ Stack history and `Pulumi.paperclip.yaml` (region, hostname, encrypted secrets) 
 
 ```bash
 make up
-make image-push
 curl -sf https://paperclip.tritsch.org/api/health
 ```
 
-`pulumi up` recreates the certificate, DNS validation, ALB, and `paperclip.tritsch.org` alias automatically (a few minutes for ACM validation and ECS health checks). ECR is empty after a teardown, so push the image before expecting a healthy service. The database and EFS start empty; secrets (`claude_code_oauth_token`, `github_token`, …) are still in stack config. `disable_sign_up` is already `true`, so no post-deploy hardening step is needed for a throwaway instance — for a real one, follow [Deploying an update](#deploying-an-update) to roll a pinned `IMAGE_TAG` instead of `latest`.
+`pulumi up` recreates the certificate, DNS validation, ALB, and `paperclip.tritsch.org` alias automatically (a few minutes for ACM validation and ECS health checks). ECS pulls the configured image from GHCR. The database and EFS start empty; secrets (`claude_code_oauth_token`, `github_token`, …) are still in stack config. `disable_sign_up` is already `true`, so no post-deploy hardening step is needed for a throwaway instance — for a real one, follow [Deploying an update](#deploying-an-update) to select a published `image_tag`.
 
 ## Post-deploy hardening
 
@@ -158,8 +143,7 @@ After the first admin has bootstrapped (see `paperclip/docs/deploy/aws-ecs.md`'s
 
 ```bash
 pulumi config set disable_sign_up true
-make up
-make force-deploy
+AWS_PROFILE=roland make up
 ```
 
 [Pulumi]: https://www.pulumi.com
@@ -171,6 +155,5 @@ make force-deploy
 [ACM]: https://aws.amazon.com/certificate-manager/
 [uv]: https://docs.astral.sh/uv/
 [aws-cli]: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html
-[Docker]: https://docs.docker.com/get-docker/
 [fargate-sizing]: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-cpu-memory-error.html
 [CLAUDE.md]: CLAUDE.md
