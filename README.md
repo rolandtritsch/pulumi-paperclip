@@ -35,6 +35,11 @@ pulumi config set aws:region eu-west-1
 
 `DATABASE_URL` and `BETTER_AUTH_SECRET` are generated automatically and stored in AWS Secrets Manager. These are the only secrets injected at container startup.
 
+Company secrets use Paperclip-encrypted storage in the database. The encryption
+key persists on EFS at `/paperclip/instances/default/secrets/master.key`; back it
+up together with the database. A database backup alone cannot restore secrets.
+AWS Secrets Manager remains responsible only for the two startup secrets.
+
 ## Configuration
 
 All deployment settings use `pulumi config`; there are no deployment settings to edit in source.
@@ -42,7 +47,6 @@ All deployment settings use `pulumi config`; there are no deployment settings to
 | Key | Required | Default | Description |
 | --- | --- | --- | --- |
 | `aws:region` | Yes | None | AWS region for the stack. |
-| `secrets_aws_deployment_id` | No | `paperclip-prod` | Deployment id for the instance's AWS Secrets Manager vault provider (`PAPERCLIP_SECRETS_AWS_DEPLOYMENT_ID`). Must not collide with the `companies` path segment. |
 | `hostname` | No | `paperclip.tritsch.org` | Public hostname. Must be a subdomain of a zone `pulumi-aws` hosts in Route 53. |
 | `image_repository` | No | `ghcr.io/rolandtritsch/paperclip` | Container repository ECS pulls directly from. |
 | `image_tag` | Yes | None | Published image tag, for example `sha-03cdb6a`. |

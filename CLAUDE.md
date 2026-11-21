@@ -94,7 +94,8 @@ pulumi preview
 The stack always creates two Secrets Manager secrets (`database-url` and
 `better-auth-secret`) and grants the ECS execution role read access to those
 ARNs. It does not require integration tokens in Pulumi config. The instance
-vault provider configuration remains available for company-managed secrets.
+vault uses Paperclip-encrypted database storage, with its master key persisted
+on EFS. Keep the database and master key together when backing up or restoring.
 
 ### Gotcha: the `[build-system]` table in `pyproject.toml` is required
 

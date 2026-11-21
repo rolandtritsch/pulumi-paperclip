@@ -38,6 +38,3 @@ _configured_grace = cfg.get_int("health_check_grace_seconds")
 health_check_grace_seconds = positive_int(
     "health_check_grace_seconds", 300 if _configured_grace is None else _configured_grace, 0
 )
-
-# Deployment id for the instance's AWS Secrets Manager vault provider.
-secrets_aws_deployment_id = cfg.get("secrets_aws_deployment_id") or "paperclip-prod"

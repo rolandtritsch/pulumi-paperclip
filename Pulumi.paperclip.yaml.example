@@ -11,4 +11,3 @@ config:
   # paperclip:db_allocated_storage: 20
   # paperclip:log_retention_days: 30
   # paperclip:desired_count: 1
-  # paperclip:secrets_aws_deployment_id: paperclip-prod

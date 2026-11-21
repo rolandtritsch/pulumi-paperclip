@@ -8,7 +8,6 @@ from . import secrets
 from . import storage
 
 _region = aws.get_region()
-aws_default_kms_key_id = aws.kms.get_alias(name="alias/aws/secretsmanager").target_key_id
 
 image_uri = f"{config.image_repository}:{config.image_tag}"
 
@@ -115,11 +114,8 @@ def _render_container_definitions(args: dict) -> str:
             {"name": "PAPERCLIP_MIGRATION_AUTO_APPLY", "value": "true"},
             {"name": "PAPERCLIP_AUTH_DISABLE_SIGN_UP", "value": "true" if config.disable_sign_up else "false"},
             {"name": "HEARTBEAT_SCHEDULER_ENABLED", "value": "true"},
-            # Keep the instance vault provider available for company-managed secrets.
-            {"name": "PAPERCLIP_SECRETS_PROVIDER", "value": "aws_secrets_manager"},
-            {"name": "PAPERCLIP_SECRETS_AWS_REGION", "value": _region.name},
-            {"name": "PAPERCLIP_SECRETS_AWS_DEPLOYMENT_ID", "value": config.secrets_aws_deployment_id},
-            {"name": "PAPERCLIP_SECRETS_AWS_KMS_KEY_ID", "value": aws_default_kms_key_id},
+            {"name": "PAPERCLIP_SECRETS_PROVIDER", "value": "local_encrypted"},
+            {"name": "PAPERCLIP_SECRETS_MASTER_KEY_FILE", "value": "/paperclip/instances/default/secrets/master.key"},
         ],
         "secrets": container_secrets,
         "mountPoints": [{"sourceVolume": "paperclip-data", "containerPath": "/paperclip", "readOnly": False}],
