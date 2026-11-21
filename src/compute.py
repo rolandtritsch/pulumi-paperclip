@@ -7,6 +7,7 @@ from . import company_secrets
 from . import config
 from . import secrets
 from . import storage
+from .devops_access import create_devops_access
 
 _region = aws.get_region()
 
@@ -50,6 +51,8 @@ _managed_secret_arns = [
 ]
 if secrets.github_token_secret is not None:
     _managed_secret_arns.append(secrets.github_token_secret.arn)
+if secrets.pulumi_access_token_secret is not None:
+    _managed_secret_arns.append(secrets.pulumi_access_token_secret.arn)
 
 execution_role_secrets_policy = aws.iam.RolePolicy(
     "paperclip-ecs-execution-secrets-policy",
@@ -70,6 +73,7 @@ task_role = aws.iam.Role(
     assume_role_policy=_ecs_tasks_assume_role_policy,
     tags={"Name": "paperclip-ecs-task-role"},
 )
+devops_operations_role = create_devops_access(task_role)
 
 # Required for `aws ecs execute-command` (ECS Exec) — used to run one-off
 # CLI commands like `paperclipai auth bootstrap-ceo` inside the running
@@ -124,13 +128,18 @@ def _render_container_definitions(args: dict) -> str:
     ]
     if "github_arn" in args:
         container_secrets.append({"name": "GITHUB_TOKEN", "valueFrom": args["github_arn"]})
+    if "pulumi_arn" in args:
+        container_secrets.append({"name": "PULUMI_ACCESS_TOKEN", "valueFrom": args["pulumi_arn"]})
 
+    devops_environment = []
+    if "devops_role_arn" in args:
+        devops_environment.append({"name": "PCCD_AWS_ROLE_ARN", "value": args["devops_role_arn"]})
     return json.dumps([{
         "name": "paperclip-server",
         "image": image_uri,
         "essential": True,
         "portMappings": [{"containerPort": 3100, "protocol": "tcp"}],
-        "environment": [
+        "environment": devops_environment + [
             {"name": "NODE_ENV", "value": "production"},
             {"name": "HOST", "value": "0.0.0.0"},
             {"name": "PORT", "value": "3100"},
@@ -180,6 +189,10 @@ _container_definition_inputs = {
 }
 if secrets.github_token_secret is not None:
     _container_definition_inputs["github_arn"] = secrets.github_token_secret.arn
+if secrets.pulumi_access_token_secret is not None:
+    _container_definition_inputs["pulumi_arn"] = secrets.pulumi_access_token_secret.arn
+if devops_operations_role is not None:
+    _container_definition_inputs["devops_role_arn"] = devops_operations_role.arn
 
 container_definitions = pulumi.Output.all(**_container_definition_inputs).apply(_render_container_definitions)
 
@@ -198,6 +211,8 @@ _secret_version_resources = [
 ]
 if secrets.github_token_secret_version is not None:
     _secret_version_resources.append(secrets.github_token_secret_version)
+if secrets.pulumi_access_token_secret_version is not None:
+    _secret_version_resources.append(secrets.pulumi_access_token_secret_version)
 
 task_definition = aws.ecs.TaskDefinition(
     "paperclip-task",

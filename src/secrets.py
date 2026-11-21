@@ -52,3 +52,15 @@ if config.github_token is not None:
         secret_id=github_token_secret.id,
         secret_string=config.github_token,
     )
+
+pulumi_access_token_secret = None
+pulumi_access_token_secret_version = None
+if config.pulumi_access_token is not None:
+    pulumi_access_token_secret = aws.secretsmanager.Secret(
+        "paperclip-pulumi-access-token-secret", name=f"{_PREFIX}/pulumi-access-token"
+    )
+    pulumi_access_token_secret_version = aws.secretsmanager.SecretVersion(
+        "paperclip-pulumi-access-token-secret-version",
+        secret_id=pulumi_access_token_secret.id,
+        secret_string=config.pulumi_access_token,
+    )

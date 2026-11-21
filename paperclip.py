@@ -20,6 +20,8 @@ pulumi.export("albDnsName", loadbalancer.load_balancer.dns_name)
 pulumi.export("efsId", storage.filesystem.id)
 pulumi.export("rdsEndpoint", database.instance.endpoint)
 pulumi.export("dnsRecord", dns.record.fqdn)
+if compute.devops_operations_role is not None:
+    pulumi.export("devopsOperationsRoleArn", compute.devops_operations_role.arn)
 
 # Company-vault backing secret ARNs (for `remote-import` linking by ARN —
 # only exported while the corresponding Pulumi config secret is set).

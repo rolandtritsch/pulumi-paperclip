@@ -42,6 +42,12 @@ disable_sign_up = cfg.get_bool("disable_sign_up") or False
 # optional: only set it if paperclip will clone/push to private GitHub repos.
 claude_code_oauth_token = cfg.require_secret("claude_code_oauth_token")
 github_token = cfg.get_secret("github_token")
+pulumi_access_token = cfg.get_secret("pulumi_access_token")
+enable_devops_demo = cfg.get_bool("enable_devops_demo") or False
+_configured_grace = cfg.get_int("health_check_grace_seconds")
+health_check_grace_seconds = positive_int(
+    "health_check_grace_seconds", 300 if _configured_grace is None else _configured_grace, 0
+)
 
 # Company-vault backing store (single place for agent secrets): values live
 # in AWS Secrets Manager under `paperclip/companies/<slug>/...` and the

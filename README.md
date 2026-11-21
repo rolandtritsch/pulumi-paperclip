@@ -157,3 +157,25 @@ AWS_PROFILE=roland make up
 [aws-cli]: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html
 [fargate-sizing]: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-cpu-memory-error.html
 [CLAUDE.md]: CLAUDE.md
+
+## DevOps operations runtime
+
+Set `pulumi_access_token` with `pulumi config set --secret` (use hidden input
+or stdin, never a literal in source). The stack stores it in
+`paperclip/pulumi-access-token` in AWS Secrets Manager and injects its ARN into
+the ECS secret binding `PULUMI_ACCESS_TOKEN`. It is not baked into the image.
+The execution role can read only the declared secret ARNs, and the task waits
+for the configured secret version before deployment.
+
+`enable_devops_demo=true` creates an assumable `devops-demo-operations` role
+scoped to the demo's existing resources and registers `PCCD_AWS_ROLE_ARN` in
+the container. The Company helper assumes that role before AWS/Pulumi work.
+It does not grant general IAM, networking, cluster creation, or image publication
+rights. Digest/count checks live in the helper, not in IAM; a shared container
+role is not strong per-agent isolation.
+
+The derived DevOps image was withdrawn; Paperclip pulls the configured GHCR
+image directly. The DevOps execution environment and tool provisioning remain
+to be selected. Before activating the Company, verify its tools, scoped
+credentials, Pulumi backend authentication, and read-only stack access in that
+environment. Do not print environment values or credentials.
