@@ -5,11 +5,6 @@ config:
   paperclip:task_memory: "16384"
   paperclip:image_repository: ghcr.io/rolandtritsch/paperclip
   paperclip:image_tag: sha-03cdb6a
-  # Secrets (set with `pulumi config set --secret <key> <value>`, never committed):
-  # paperclip:claude_code_oauth_token
-  # paperclip:github_token
-  # paperclip:openrouter_api_key
-  # paperclip:aoc_session
   # Optional plaintext (defaults apply when unset):
   # paperclip:hostname: paperclip.tritsch.org
   # paperclip:db_instance_class: db.t4g.micro

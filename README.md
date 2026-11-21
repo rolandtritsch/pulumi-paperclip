@@ -33,27 +33,7 @@ Set the region (not committed — `Pulumi.<stack>.yaml` is gitignored). Use the 
 pulumi config set aws:region eu-west-1
 ```
 
-Set the required secret. It's never committed; it lives encrypted in Pulumi state. Generate it locally where you're logged into your Claude subscription — this uses subscription quota, not metered Anthropic API billing:
-
-```bash
-claude setup-token
-pulumi config set --secret claude_code_oauth_token "<token printed above>"
-```
-
-Optionally, set this too if paperclip will clone/push to private GitHub repos — leave it unset otherwise:
-
-```bash
-pulumi config set --secret github_token "ghp_..."
-```
-
-`DATABASE_URL` and `BETTER_AUTH_SECRET` are generated automatically and stored in AWS Secrets Manager — no need to set them.
-
-Company-vault backing values (`openrouter_api_key`, `aoc_session`) are set the same way once their company is imported — the instance links them as external references, so Pulumi stays the single place for secret values:
-
-```bash
-pulumi config set --secret openrouter_api_key "sk-or-..."
-pulumi config set --secret aoc_session "<adventofcode session cookie>"
-```
+`DATABASE_URL` and `BETTER_AUTH_SECRET` are generated automatically and stored in AWS Secrets Manager. These are the only secrets injected at container startup.
 
 ## Configuration
 
@@ -62,10 +42,6 @@ All deployment settings use `pulumi config`; there are no deployment settings to
 | Key | Required | Default | Description |
 | --- | --- | --- | --- |
 | `aws:region` | Yes | None | AWS region for the stack. |
-| `claude_code_oauth_token` | Yes | None | From `claude setup-token`. Injected as `CLAUDE_CODE_OAUTH_TOKEN`; uses Claude subscription quota instead of a metered `ANTHROPIC_API_KEY`. |
-| `github_token` | No | None | Injected as `GITHUB_TOKEN` only if set. Needed for cloning/pushing to private GitHub repos. The same secret doubles as the company vault `GH_TOKEN` (one ARN, two consumers). |
-| `openrouter_api_key` | No | None | Company-vault backing value for `OPENROUTER_API_KEY`, stored as `paperclip/companies/aoc-solver-2025/openrouter-api-key`. Set it once its company is imported. |
-| `aoc_session` | No | None | Company-vault backing value for `AOC_SESSION`, stored as `paperclip/companies/aoc-solver-2025/aoc-session`. Set it once its company is imported. |
 | `secrets_aws_deployment_id` | No | `paperclip-prod` | Deployment id for the instance's AWS Secrets Manager vault provider (`PAPERCLIP_SECRETS_AWS_DEPLOYMENT_ID`). Must not collide with the `companies` path segment. |
 | `hostname` | No | `paperclip.tritsch.org` | Public hostname. Must be a subdomain of a zone `pulumi-aws` hosts in Route 53. |
 | `image_repository` | No | `ghcr.io/rolandtritsch/paperclip` | Container repository ECS pulls directly from. |
@@ -135,7 +111,7 @@ make up
 curl -sf https://paperclip.tritsch.org/api/health
 ```
 
-`pulumi up` recreates the certificate, DNS validation, ALB, and `paperclip.tritsch.org` alias automatically (a few minutes for ACM validation and ECS health checks). ECS pulls the configured image from GHCR. The database and EFS start empty; secrets (`claude_code_oauth_token`, `github_token`, …) are still in stack config. `disable_sign_up` is already `true`, so no post-deploy hardening step is needed for a throwaway instance — for a real one, follow [Deploying an update](#deploying-an-update) to select a published `image_tag`.
+`pulumi up` recreates the certificate, DNS validation, ALB, and `paperclip.tritsch.org` alias automatically (a few minutes for ACM validation and ECS health checks). ECS pulls the configured image from GHCR. The database and EFS start empty; database and authentication secrets are generated automatically. `disable_sign_up` is already `true`, so no post-deploy hardening step is needed for a throwaway instance — for a real one, follow [Deploying an update](#deploying-an-update) to select a published `image_tag`.
 
 ## Post-deploy hardening
 
@@ -160,12 +136,7 @@ AWS_PROFILE=roland make up
 
 ## DevOps operations runtime
 
-Set `pulumi_access_token` with `pulumi config set --secret` (use hidden input
-or stdin, never a literal in source). The stack stores it in
-`paperclip/pulumi-access-token` in AWS Secrets Manager and injects its ARN into
-the ECS secret binding `PULUMI_ACCESS_TOKEN`. It is not baked into the image.
-The execution role can read only the declared secret ARNs, and the task waits
-for the configured secret version before deployment.
+The stack injects only the database URL and authentication secret. Company execution environments must provision their own integration credentials and Pulumi backend authentication.
 
 `enable_devops_demo=true` creates an assumable `devops-demo-operations` role
 scoped to the demo's existing resources and registers `PCCD_AWS_ROLE_ARN` in
