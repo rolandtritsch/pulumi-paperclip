@@ -34,7 +34,6 @@ desired_count = positive_int("desired_count", cfg.get_int("desired_count") or 1,
 # README's post-deploy hardening section.
 disable_sign_up = cfg.get_bool("disable_sign_up") or False
 
-enable_devops_demo = cfg.get_bool("enable_devops_demo") or False
 _configured_grace = cfg.get_int("health_check_grace_seconds")
 health_check_grace_seconds = positive_int(
     "health_check_grace_seconds", 300 if _configured_grace is None else _configured_grace, 0

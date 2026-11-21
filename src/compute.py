@@ -6,7 +6,6 @@ import pulumi_aws as aws
 from . import config
 from . import secrets
 from . import storage
-from .devops_access import create_devops_access
 
 _region = aws.get_region()
 aws_default_kms_key_id = aws.kms.get_alias(name="alias/aws/secretsmanager").target_key_id
@@ -68,7 +67,6 @@ task_role = aws.iam.Role(
     assume_role_policy=_ecs_tasks_assume_role_policy,
     tags={"Name": "paperclip-ecs-task-role"},
 )
-devops_operations_role = create_devops_access(task_role)
 
 # Required for `aws ecs execute-command` (ECS Exec) — used to run one-off
 # CLI commands like `paperclipai auth bootstrap-ceo` inside the running
@@ -98,15 +96,12 @@ def _render_container_definitions(args: dict) -> str:
         {"name": "BETTER_AUTH_SECRET", "valueFrom": args["better_auth_arn"]},
     ]
 
-    devops_environment = []
-    if "devops_role_arn" in args:
-        devops_environment.append({"name": "PCCD_AWS_ROLE_ARN", "value": args["devops_role_arn"]})
     return json.dumps([{
         "name": "paperclip-service",
         "image": image_uri,
         "essential": True,
         "portMappings": [{"containerPort": 3100, "protocol": "tcp"}],
-        "environment": devops_environment + [
+        "environment": [
             {"name": "NODE_ENV", "value": "production"},
             {"name": "HOST", "value": "0.0.0.0"},
             {"name": "PORT", "value": "3100"},
@@ -151,8 +146,6 @@ _container_definition_inputs = {
     "database_url_arn": secrets.database_url_secret.arn,
     "better_auth_arn": secrets.better_auth_secret.arn,
 }
-if devops_operations_role is not None:
-    _container_definition_inputs["devops_role_arn"] = devops_operations_role.arn
 
 container_definitions = pulumi.Output.all(**_container_definition_inputs).apply(_render_container_definitions)
 

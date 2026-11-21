@@ -18,5 +18,3 @@ pulumi.export("albDnsName", loadbalancer.load_balancer.dns_name)
 pulumi.export("efsId", storage.filesystem.id)
 pulumi.export("rdsEndpoint", database.instance.endpoint)
 pulumi.export("dnsRecord", dns.record.fqdn)
-if compute.devops_operations_role is not None:
-    pulumi.export("devopsOperationsRoleArn", compute.devops_operations_role.arn)
