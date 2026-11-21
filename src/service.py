@@ -9,7 +9,7 @@ from . import security
 
 service = aws.ecs.Service(
     "paperclip-service",
-    name="paperclip-server",
+    name="paperclip-service",
     cluster=compute.cluster.id,
     task_definition=compute.task_definition.arn,
     desired_count=config.desired_count,
@@ -24,7 +24,7 @@ service = aws.ecs.Service(
     },
     load_balancers=[{
         "target_group_arn": loadbalancer.target_group.arn,
-        "container_name": "paperclip-server",
+        "container_name": "paperclip-service",
         "container_port": 3100,
     }],
     opts=pulumi.ResourceOptions(depends_on=[loadbalancer.https_listener]),

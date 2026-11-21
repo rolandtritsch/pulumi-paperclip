@@ -102,7 +102,7 @@ def _render_container_definitions(args: dict) -> str:
     if "devops_role_arn" in args:
         devops_environment.append({"name": "PCCD_AWS_ROLE_ARN", "value": args["devops_role_arn"]})
     return json.dumps([{
-        "name": "paperclip-server",
+        "name": "paperclip-service",
         "image": image_uri,
         "essential": True,
         "portMappings": [{"containerPort": 3100, "protocol": "tcp"}],
@@ -171,7 +171,7 @@ _secret_version_resources = [
 
 task_definition = aws.ecs.TaskDefinition(
     "paperclip-task",
-    family="paperclip-server",
+    family="paperclip-service",
     network_mode="awsvpc",
     requires_compatibilities=["FARGATE"],
     cpu=config.task_cpu,
