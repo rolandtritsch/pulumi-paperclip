@@ -6,9 +6,23 @@ from src.validation import validate_db_instance_class
 from src.validation import validate_hostname
 from src.validation import validate_log_retention
 from src.validation import validate_task_size
+from src.validation import validate_generation
 
 
 class ValidationTests(unittest.TestCase):
+    def test_original_data_identities_are_default(self):
+        self.assertEqual(validate_generation(None), "")
+        self.assertEqual(validate_generation(""), "")
+
+    def test_explicit_reset_generation_is_valid(self):
+        self.assertEqual(validate_generation("b116b0b2-f5c7-4725-a8e3-ab2b9360b837"),
+                         "b116b0b2-f5c7-4725-a8e3-ab2b9360b837")
+
+    def test_invalid_reset_identifiers_fail_before_provisioning(self):
+        for value in ("../data", "AOC", "x" * 41, "data name"):
+            with self.assertRaises(ValueError):
+                validate_generation(value)
+
     def test_accepts_valid_hostname(self) -> None:
         self.assertEqual(validate_hostname("paperclip.tritsch.org"), "paperclip.tritsch.org")
 

@@ -1,5 +1,12 @@
 import re
 
+
+def validate_generation(value):
+    """Reset generations fit both EFS creation tokens and RDS identifiers."""
+    if value and not re.fullmatch(r"[a-z0-9-]{1,40}", value):
+        raise ValueError("Data generation must contain 1-40 lowercase letters, digits or hyphens")
+    return value or ""
+
 _HOSTNAME_PATTERN = re.compile(
     r"^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$"
 )

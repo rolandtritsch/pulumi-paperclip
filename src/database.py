@@ -20,7 +20,7 @@ subnet_group = aws.rds.SubnetGroup(
 
 instance = aws.rds.Instance(
     "paperclip-db",
-    identifier="paperclip-db",
+    identifier="paperclip-db" + ("-" + config.database_generation if config.database_generation else ""),
     engine="postgres",
     engine_version="17",
     instance_class=config.db_instance_class,
@@ -35,8 +35,9 @@ instance = aws.rds.Instance(
     backup_retention_period=7,
     multi_az=False,
     skip_final_snapshot=False,
-    final_snapshot_identifier="paperclip-db-final",
+    final_snapshot_identifier="paperclip-db-final" + ("-" + config.database_generation if config.database_generation else ""),
     tags={"Name": "paperclip-db"},
+    opts=pulumi.ResourceOptions(protect=not config.allow_data_replacement),
 )
 
 # instance.endpoint already includes the port ("host:port"). RDS's default

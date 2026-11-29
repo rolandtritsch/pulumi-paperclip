@@ -6,6 +6,7 @@ from .validation import validate_db_instance_class
 from .validation import validate_hostname
 from .validation import validate_log_retention
 from .validation import validate_task_size
+from .validation import validate_generation
 
 cfg = pulumi.Config()
 
@@ -45,3 +46,16 @@ aoc_runtime_image = cfg.get("aoc_runtime_image")
 aoc_runtime_ssh_public_key = cfg.get("aoc_runtime_ssh_public_key")
 if aoc_runtime_enabled and not aoc_runtime_ssh_public_key:
     raise ValueError("aoc_runtime_enabled requires aoc_runtime_ssh_public_key")
+
+# Empty generations preserve the original physical resource identities.
+# Nonempty values are explicit, operator-approved reset requests.
+def data_generation(key):
+    return validate_generation(cfg.get(key))
+
+
+controller_data_generation = data_generation("controller_data_generation")
+aoc_runtime_data_generation = data_generation("aoc_runtime_data_generation")
+database_generation = data_generation("database_generation")
+allow_data_replacement = cfg.get_bool("allow_data_replacement") or False
+aoc_runtime_desired_count = positive_int("aoc_runtime_desired_count", cfg.get_int("aoc_runtime_desired_count")
+    if cfg.get_int("aoc_runtime_desired_count") is not None else 1, 0)

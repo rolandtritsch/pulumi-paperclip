@@ -1,12 +1,17 @@
+import pulumi
 import pulumi_aws as aws
 
 from . import network
 from . import security
+from . import config
 
 filesystem = aws.efs.FileSystem(
     "paperclip-efs",
     encrypted=True,
+    **({"creation_token": "paperclip-controller-" + config.controller_data_generation}
+       if config.controller_data_generation else {}),
     tags={"Name": "paperclip-efs"},
+    opts=pulumi.ResourceOptions(protect=not config.allow_data_replacement),
 )
 
 mount_targets = [

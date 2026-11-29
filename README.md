@@ -156,3 +156,22 @@ Configure the live company using the runtime repository's instructions. The
 client SSH private key belongs in Paperclip-encrypted storage, not Pulumi config.
 Keep the runtime enabled and retain its EFS until all outstanding workspace work
 has been restored or published. Roll back by deploying the previous image digest.
+## AoC refactor operations
+
+The adjacent `pcc-aoc-solver-scala/operators/aoc.py` command owns company
+imports, runtime bindings, tools-image rollouts, and recovery plans. Company
+code is imported separately from the tools image. See that repository's
+`DESIGN.md` and `operators/OPERATIONS.md` for the complete workflow.
+
+The stack exports the actual tools image/task definition, runtime service,
+database identifier, controller image, and load-balancer target group so
+operators can verify the final running deployment.
+
+Both EFS volumes and RDS are protected by default. Empty
+`controller_data_generation`, `aoc_runtime_data_generation`, and
+`database_generation` values preserve their original identities. Changing a
+generation requests physical replacement; use only a reviewed recovery plan.
+`allow_data_replacement` temporarily removes Pulumi protection during that
+operation. `aoc_runtime_desired_count=0` supports draining the runtime first.
+These controls do not constitute a backup or restore the encrypted vault key.
+

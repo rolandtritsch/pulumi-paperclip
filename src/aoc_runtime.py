@@ -34,7 +34,10 @@ def create_runtime():
         ingress=[{"protocol": "tcp", "from_port": 2049, "to_port": 2049,
                   "security_groups": [runtime_sg.id]}],
     )
-    filesystem = aws.efs.FileSystem("aoc-runtime-data", encrypted=True)
+    filesystem = aws.efs.FileSystem("aoc-runtime-data", encrypted=True,
+        **({"creation_token": "paperclip-aoc-" + config.aoc_runtime_data_generation}
+           if config.aoc_runtime_data_generation else {}),
+        opts=pulumi.ResourceOptions(protect=not config.allow_data_replacement))
     mounts = [aws.efs.MountTarget(
         f"aoc-runtime-mount-{index}", file_system_id=filesystem.id,
         subnet_id=subnet, security_groups=[filesystem_sg.id],
@@ -91,9 +94,9 @@ def create_runtime():
         }}],
         opts=pulumi.ResourceOptions(depends_on=[execution_policy, exec_policy]),
     )
-    aws.ecs.Service(
+    service = aws.ecs.Service(
         "aoc-runtime-service", name="paperclip-aoc-runtime", cluster=compute.cluster.id,
-        task_definition=definition.arn, desired_count=1, launch_type="FARGATE",
+        task_definition=definition.arn, desired_count=config.aoc_runtime_desired_count, launch_type="FARGATE",
         enable_execute_command=True,
         deployment_circuit_breaker={"enable": True, "rollback": True},
         network_configuration={"subnets": network.subnet_ids,
@@ -103,3 +106,7 @@ def create_runtime():
     )
     pulumi.export("aocRuntimeHost", "runtime.aoc.paperclip.internal")
     pulumi.export("aocRuntimeFilesystem", filesystem.id)
+    pulumi.export("aocRuntimeService", service.name)
+    pulumi.export("aocRuntimeImage", config.aoc_runtime_image)
+    pulumi.export("aocRuntimeTaskDefinition", definition.arn)
+    pulumi.export("aocRuntimeDataGeneration", config.aoc_runtime_data_generation)
