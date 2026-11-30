@@ -114,6 +114,7 @@ def _render_container_definitions(args: dict) -> str:
             {"name": "PAPERCLIP_MIGRATION_AUTO_APPLY", "value": "true"},
             {"name": "PAPERCLIP_AUTH_DISABLE_SIGN_UP", "value": "true" if config.disable_sign_up else "false"},
             {"name": "HEARTBEAT_SCHEDULER_ENABLED", "value": "true"},
+            {"name": "PAPERCLIP_SERVER_METRICS", "value": "true" if config.server_metrics else "false"},
             {"name": "PAPERCLIP_SECRETS_PROVIDER", "value": "local_encrypted"},
             {"name": "PAPERCLIP_SECRETS_MASTER_KEY_FILE", "value": "/paperclip/instances/default/secrets/master.key"},
         ],

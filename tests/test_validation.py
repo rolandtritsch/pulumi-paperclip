@@ -43,6 +43,13 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(validate_task_size("1024", "2048"), ("1024", "2048"))
         self.assertEqual(validate_task_size("256", "512"), ("256", "512"))
 
+    def test_eight_cpu_controller_memory_boundaries(self) -> None:
+        for memory in ("16384", "20480", "61440"):
+            self.assertEqual(validate_task_size("8192", memory), ("8192", memory))
+        for memory in ("8192", "17408", "65536"):
+            with self.assertRaises(ValueError):
+                validate_task_size("8192", memory)
+
     def test_rejects_invalid_fargate_task_sizes(self) -> None:
         with self.assertRaises(ValueError):
             validate_task_size("999", "2048")

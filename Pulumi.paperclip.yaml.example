@@ -16,3 +16,8 @@ config:
   # paperclip:aoc_runtime_enabled: "true"
   # paperclip:aoc_runtime_ssh_public_key: ssh-ed25519 <public-key> paperclip-aoc-runtime
   # paperclip:aoc_runtime_image: <ECR-repository>@sha256:<digest>
+
+  # Parallel AoC runtime qualification defaults (CPU units and MiB).
+  paperclip:aoc_runtime_cpu: "2048"
+  paperclip:aoc_runtime_memory: "8192"
+  paperclip:server_metrics: false

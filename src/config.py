@@ -59,3 +59,8 @@ database_generation = data_generation("database_generation")
 allow_data_replacement = cfg.get_bool("allow_data_replacement") or False
 aoc_runtime_desired_count = positive_int("aoc_runtime_desired_count", cfg.get_int("aoc_runtime_desired_count")
     if cfg.get_int("aoc_runtime_desired_count") is not None else 1, 0)
+
+# Runtime capacity and controller metrics remain declarative stack settings.
+aoc_runtime_cpu, aoc_runtime_memory = validate_task_size(
+    cfg.get("aoc_runtime_cpu") or "2048", cfg.get("aoc_runtime_memory") or "8192")
+server_metrics = cfg.get_bool("server_metrics") or False

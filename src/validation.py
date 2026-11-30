@@ -25,6 +25,7 @@ _FARGATE_CPU_MEMORY = {
     "1024": {str(m) for m in range(2048, 8192 + 1, 1024)},
     "2048": {str(m) for m in range(4096, 16384 + 1, 1024)},
     "4096": {str(m) for m in range(8192, 30720 + 1, 1024)},
+    "8192": {str(m) for m in range(16384, 61440 + 1, 4096)},
 }
 
 

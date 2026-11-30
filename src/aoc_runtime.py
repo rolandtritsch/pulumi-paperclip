@@ -86,7 +86,7 @@ def create_runtime():
     definition = aws.ecs.TaskDefinition(
         "aoc-runtime-task-definition", family="paperclip-aoc-runtime",
         network_mode="awsvpc", requires_compatibilities=["FARGATE"],
-        cpu="2048", memory="8192", execution_role_arn=execution_role.arn,
+        cpu=config.aoc_runtime_cpu, memory=config.aoc_runtime_memory, execution_role_arn=execution_role.arn,
         task_role_arn=task_role.arn, container_definitions=containers,
         runtime_platform={"cpu_architecture": "X86_64", "operating_system_family": "LINUX"},
         volumes=[{"name": "aoc-data", "efs_volume_configuration": {
@@ -97,7 +97,7 @@ def create_runtime():
     service = aws.ecs.Service(
         "aoc-runtime-service", name="paperclip-aoc-runtime", cluster=compute.cluster.id,
         task_definition=definition.arn, desired_count=config.aoc_runtime_desired_count, launch_type="FARGATE",
-        enable_execute_command=True,
+        enable_execute_command=True, platform_version="1.4.0",
         deployment_circuit_breaker={"enable": True, "rollback": True},
         network_configuration={"subnets": network.subnet_ids,
                                "security_groups": [runtime_sg.id], "assign_public_ip": True},
